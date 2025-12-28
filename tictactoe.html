@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe Fixed</title>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --cell-size: 100px;
+            --border-color: #333;
+            --x-color: #e74c3c;
+            --o-color: #3498db;
+        }
+
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+
+        .status {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, var(--cell-size));
+            grid-template-rows: repeat(3, var(--cell-size));
+            gap: 5px;
+            background-color: var(--border-color);
+            border: 5px solid var(--border-color);
+            border-radius: 10px;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .cell:hover { background-color: #fafafa; }
+        .cell.x { color: var(--x-color); }
+        .cell.o { color: var(--o-color); }
+
+        .restart-btn {
+            margin-top: 25px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="status" id="status">Your Turn (X)</div>
+    
+    <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+    </div>
+
+    <button class="restart-btn" onclick="resetGame()">Reset Game</button>
+
+    <script>
+        const boardNode = document.getElementById('board');
+        const statusNode = document.getElementById('status');
+        const cells = document.querySelectorAll('.cell');
+        
+        let boardState = ["", "", "", "", "", "", "", "", ""];
+        let isGameActive = true;
+        let humanPlayer = "X";
+        let cpuPlayer = "O";
+
+        const winConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ];
+
+        // 1. HUMAN CLICK HANDLER
+        function handleCellClick(e) {
+            const index = e.target.getAttribute('data-index');
+            
+            // Safety: ignore if cell filled, game over, or not your turn
+            if (boardState[index] !== "" || !isGameActive) return;
+
+            executeMove(index, humanPlayer);
+
+            if (isGameActive) {
+                statusNode.innerText = "CPU is thinking...";
+                setTimeout(cpuMove, 500); // Small delay for realism
+            }
+        }
+
+        // 2. CPU LOGIC
+        function cpuMove() {
+            if (!isGameActive) return;
+
+            // Simple AI Strategy:
+            // A. Try to win
+            let move = findBestIndex(cpuPlayer);
+            // B. If no win, try to block human
+            if (move === null) move = findBestIndex(humanPlayer);
+            // C. Otherwise pick random
+            if (move === null) {
+                const available = boardState.map((val, idx) => val === "" ? idx : null).filter(val => val !== null);
+                move = available[Math.floor(Math.random() * available.length)];
+            }
+
+            if (move !== undefined) executeMove(move, cpuPlayer);
+            if (isGameActive) statusNode.innerText = "Your Turn (X)";
+        }
+
+        // Helper to find a winning/blocking spot
+        function findBestIndex(player) {
+            for (let condition of winConditions) {
+                const [a, b, c] = condition;
+                const values = [boardState[a], boardState[b], boardState[c]];
+                if (values.filter(v => v === player).length === 2 && values.includes("")) {
+                    return condition[values.indexOf("")];
+                }
+            }
+            return null;
+        }
+
+        // 3. CORE MOVE EXECUTION
+        function executeMove(index, player) {
+            boardState[index] = player;
+            const cell = document.querySelector(`[data-index="${index}"]`);
+            cell.innerText = player;
+            cell.classList.add(player.toLowerCase());
+            checkWinner();
+        }
+
+        function checkWinner() {
+            let won = false;
+            for (let condition of winConditions) {
+                const [a, b, c] = condition;
+                if (boardState[a] && boardState[a] === boardState[b] && boardState[a] === boardState[c]) {
+                    won = true;
+                    break;
+                }
+            }
+
+            if (won) {
+                statusNode.innerText = boardState.includes(humanPlayer) && !boardState.includes(cpuPlayer) ? "You Won!" : "Game Over!";
+                // Specifically check who the last player was
+                const lastPlayer = boardState.filter(x => x !== "").length % 2 === 0 ? "O" : "X";
+                statusNode.innerText = lastPlayer === "X" ? "You Won!" : "CPU Won!";
+                isGameActive = false;
+            } else if (!boardState.includes("")) {
+                statusNode.innerText = "It's a Draw!";
+                isGameActive = false;
+            }
+        }
+
+        function resetGame() {
+            boardState = ["", "", "", "", "", "", "", "", ""];
+            isGameActive = true;
+            statusNode.innerText = "Your Turn (X)";
+            cells.forEach(cell => {
+                cell.innerText = "";
+                cell.classList.remove('x', 'o');
+            });
+        }
+
+        // Attach listeners
+        cells.forEach(cell => cell.addEventListener('click', handleCellClick));
+    </script>
+</body>
+</html>
